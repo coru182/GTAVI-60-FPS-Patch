@@ -112,7 +112,7 @@ while it runs.
 
 ## Logs
 
-*"GTAVI-60-FPS-Patch 2.0: starting"* appears as soon as the payload runs. If it never appears, the payload did not
+*"GTAVI-60-FPS-Patch 2.0.1: starting"* appears as soon as the payload runs. If it never appears, the payload did not
 start: check that it went to port 9021 and was sent whole (it is about 9 MB). The launcher's lines are also printed
 to the sender's connection (shown by `nc` and most PC senders).
 

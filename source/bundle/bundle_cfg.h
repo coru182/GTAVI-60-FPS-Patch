@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 #define BUNDLE_NAME     "GTAVI-60-FPS-Patch"
-#define BUNDLE_VERSION  "2.0"
+#define BUNDLE_VERSION  "2.0.1"
 #define BUNDLE_DIR      "/data/gtavi-60fps"
 #define BUNDLE_SETTINGS BUNDLE_DIR "/settings.txt"
 #define VIP_DIR         "/data/vi-patch"

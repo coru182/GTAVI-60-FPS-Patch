@@ -9,7 +9,7 @@
   `sceKernelSendNotificationRequest`, as theirs do; `libSceNotification` is no longer linked.
 - The injector's `sceLncUtilGetAppIdOfRunningBigApp` (gk-lzp-lsfg, measured on 13.60) is now a weak import with
   `sceSystemServiceGetAppIdOfRunningBigApp` (PS5 KBM Bridge, 11.60) as the fallback.
-- *"GTAVI-60-FPS-Patch 2.0: starting"* appears as soon as the payload runs, and every launcher log line is also
+- *"GTAVI-60-FPS-Patch 2.0.1: starting"* appears as soon as the payload runs, and every launcher log line is also
   printed to the sender's connection.
 - `tests/check_imports.py`: the payloads may only need the libraries those working payloads need.
 
