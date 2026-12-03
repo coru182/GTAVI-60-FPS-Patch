@@ -260,6 +260,20 @@ def main():
         c.until(lambda: 'mihawk-classic' in c.got, 15, 'injector (classic) sent')
         c.stop()
 
+        print('-- settings.txt left by the 1.x bundle')
+        c = Console(tmp, 'v1', routine)
+        os.makedirs(c.path('/data/gtavi-60fps')); os.makedirs(c.path('/data/vi-patch'))
+        old = '# GTAVI 60 FPS Patch 1.0: bundle settings.\nvipatch=1\nfps_unlocker=1\nkbm=1\nfirst_person_keys=auto\n'
+        open(c.path('/data/gtavi-60fps/settings.txt'), 'w').write(old)
+        open(c.path('/data/vi-patch/vipatch.txt'), 'w').write('First person=1\nGyro aim=0\n60 FPS=1\n')
+        c.run(exe)
+        c.until(lambda: c.got[:2] == ['vipatch', 'boot3-moved'], 10, 'started as a first run')
+        check(open(c.path('/data/gtavi-60fps/settings-1.x.txt')).read() == old, 'old settings kept as settings-1.x.txt')
+        check('layout=moved' in open(c.path('/data/gtavi-60fps/settings.txt')).read(), 'new settings.txt written')
+        vip = open(c.path('/data/vi-patch/vipatch.txt')).read()
+        check(kv(vip, 'Gyro aim') == '1' and kv(vip, '60 FPS') == '0', 'the 13 tweaks put in again')
+        c.stop()
+
         print('-- no lossless.pack')
         c = Console(tmp, 'nopack', routine, pack=False).run(exe)
         c.until(lambda: 'copy your lossless.pack' in c.notes(), 10, 'tells you the pack is missing')

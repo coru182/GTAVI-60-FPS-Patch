@@ -13,6 +13,7 @@ FPS Unlocker, ps5debug-NG and Leonida; last commit `91b0dd8`).
   SHA-256.
 - `settings.txt`: frame generation on / off, `layout=moved|classic`, VI-Patch on / off, first-person buttons, FOV.
 - VI-Patch's patches that share game memory with frame generation are kept off every start.
+- A `settings.txt` left by 1.x (same path) is kept as `settings-1.x.txt` and replaced.
 - **Not tested on a console.**
 
 ### Changes to gk-lzp-lsfg (marked `GTAVI-60-FPS-Patch:` in the sources)

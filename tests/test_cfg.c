@@ -35,6 +35,10 @@ int main(void) {
     assert(bundle_settings_parse("layout=sideways\nfirst_person_keys=up\nfov=\n# framegen=0\n", &r) == 0);
     assert(r.layout == LAYOUT_CLASSIC && r.fp_down == 0 && r.framegen == 0);
     assert(!strcmp(bundle_layout_name(LAYOUT_CLASSIC), "classic") && !strcmp(bundle_layout_name(LAYOUT_MOVED), "moved"));
+    /* this repository's 1.x bundle used the same path */
+    assert(bundle_settings_is_v1("# GTAVI 60 FPS Patch 1.0: bundle settings. 1 = on, 0 = off.\nvipatch=1\n"));
+    assert(bundle_settings_is_v1("vipatch=1\nfps_unlocker=1\n") && bundle_settings_is_v1("kbm_start=standby\n"));
+    assert(!bundle_settings_is_v1(bundle_settings_template()) && !bundle_settings_is_v1("framegen=0\n"));
 
     /* first run, moved layout, from VI-Patch's own defaults */
     bundle_settings_defaults(&s);

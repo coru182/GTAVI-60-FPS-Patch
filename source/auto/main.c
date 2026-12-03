@@ -150,6 +150,10 @@ static void load_settings(void) {
   bundle_settings_defaults(&g_set);
   mkdir(BUNDLE_DIR, 0777);
   size_t cap = 0; char *t = read_text(BUNDLE_SETTINGS, 0, &cap);
+  if (t && bundle_settings_is_v1(t)) {    /* 1.x bundle's settings.txt, same path: kept aside, replaced */
+    free(t); t = NULL;
+    logv("settings.txt: from the 1.x bundle, renamed %s", rename(BUNDLE_SETTINGS, BUNDLE_DIR "/settings-1.x.txt") ? "(failed)" : "to settings-1.x.txt");
+  }
   g_first_run = !t || !exists(VIP_CFG);
   if (t) { int n = bundle_settings_parse(t, &g_set); logv("settings.txt: %d settings read", n); free(t); }
   else if (write_text(BUNDLE_SETTINGS, bundle_settings_template())) logv("settings.txt: could not be written");

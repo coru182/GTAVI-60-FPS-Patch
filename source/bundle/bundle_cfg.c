@@ -147,6 +147,11 @@ int bundle_settings_parse(const char *text, BundleSettings *s) {
     return n;
 }
 
+int bundle_settings_is_v1(const char *text) {
+    return strstr(text, "GTAVI 60 FPS Patch 1.") != NULL || kv_get(text, "fps_unlocker", 1, NULL, 0) ||
+           kv_get(text, "leonida", 1, NULL, 0) || kv_get(text, "kbm_start", 1, NULL, 0);
+}
+
 const char *bundle_layout_name(int layout) { return layout == LAYOUT_CLASSIC ? "classic" : "moved"; }
 
 const char *bundle_settings_template(void) {

@@ -58,17 +58,19 @@ that menu code, which needs the game's executable and testing on a console. VI-P
    Keep it private.
 3. **PS5 settings:** Screen and Video → Video Output: resolution **2160p (4K)**, **120 Hz Output: Automatic**,
    **VRR: Automatic**; turn VRR on in the TV too. HDR **Off** (SDR) or **Always On**.
-4. **Cold boot** the console, run your jailbreak chain (kstuff, elfldr on 9021).
+4. **If you used version 1.x:** don't start its home-screen icon (PPSA51259) any more; it starts the FPS
+   unlocker and the old setup. You can delete `/data/homebrew/PPSA51259`.
+5. **Cold boot** the console, run your jailbreak chain (kstuff, elfldr on 9021).
    Do **not** load VI-Patch, the GTA VI FPS Unlocker, PS-Patch System, gk-lzp-lsfg or another frame generation
    payload yourself: this one starts VI-Patch itself and does the rest.
-5. **Send `gtavi-60fps-patch.elf`** to port 9021 with GTA VI closed (same as any payload: your payload sender,
+6. **Send `gtavi-60fps-patch.elf`** to port 9021 with GTA VI closed (same as any payload: your payload sender,
    Web File Manager, Payload Manager…). Wait for *“frame generation + VI-Patch ready. Start GTA VI”*.
-6. **Start GTA VI** and load Story Mode. VI-Patch shows how many patches it applied, and *“First person: R3 +
+7. **Start GTA VI** and load Story Mode. VI-Patch shows how many patches it applied, and *“First person: R3 +
    D-pad Down”* confirms the new buttons. Frame generation starts by itself once gameplay is on screen and the
    display has stayed the same for a few seconds.
-7. **Play.** R3 + D-pad Down = first / third person. Settings → **VI-PATCH** for the switches. Third-person FOV:
+8. **Play.** R3 + D-pad Down = first / third person. Settings → **VI-PATCH** for the switches. Third-person FOV:
    edit `/data/vi-patch/fov.txt` while you play (`fov=120` is set for you; 100 = the game's own).
-8. **After closing the game, cold restart the console** before the next session. Without a restart the VI-Patch
+9. **After closing the game, cold restart the console** before the next session. Without a restart the VI-Patch
    tweaks and the first-person buttons still work, but frame generation does not start again.
 
 ## Settings
@@ -84,7 +86,8 @@ that menu code, which needs the game's executable and testing on a console. VI-P
 | `fov` | `120` | Third-person FOV written to a new `/data/vi-patch/fov.txt` (only if there is none). |
 
 The first time, the 13 tweaks are switched on in VI-Patch's `/data/vi-patch/vipatch.txt`; after that, what you
-change in the VI-PATCH tab or in `vipatch.txt` is kept. Delete `settings.txt` to put the 13 back.
+change in the VI-PATCH tab or in `vipatch.txt` is kept. Delete `settings.txt` to put the 13 back. A `settings.txt`
+left by version 1.x (same folder) is renamed `settings-1.x.txt` and replaced.
 
 ### What is kept off, and why
 

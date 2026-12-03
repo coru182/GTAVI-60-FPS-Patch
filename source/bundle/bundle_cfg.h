@@ -28,6 +28,8 @@ void bundle_settings_defaults(BundleSettings *s);
 int  bundle_settings_parse(const char *text, BundleSettings *s);
 /* settings.txt as written on the first run. */
 const char *bundle_settings_template(void);
+/* 1 when the text is the settings.txt of this repository's 1.x bundle (same path, other keys): replaced. */
+int bundle_settings_is_v1(const char *text);
 const char *bundle_layout_name(int layout);
 
 /* ---- key=value files ---------------------------------------------------------
