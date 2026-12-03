@@ -29,6 +29,9 @@ else
   echo "(no vi-patch.elf: VI-Patch's own routine not checked)"
 fi
 
+echo "== libraries the payloads need (the start-up code stops a payload whose library cannot load)"
+python3 -I "$ROOT/tests/check_imports.py" "$OUT"
+
 echo "== memory layout: frame generation vs VI-Patch vs KBM"
 python3 -I "$ROOT/tests/check_layout.py" "$OUT"
 

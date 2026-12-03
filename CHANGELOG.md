@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.1 (2026-12-03): the payload did not start on firmware 11.60
+
+- The launcher, boot3 and the injector needed `libSceNotification.sprx` (gk-lzp-lsfg's `sceNotificationSend`).
+  The SDK's start-up code loads every needed library before `main` and stops the payload, with only a kernel-log
+  line, when one cannot be loaded. None of the payloads known to run on the reporting console (PS5 KBM Bridge,
+  VI-Patch, the FPS unlocker) uses that library. All notifications now go through libkernel's
+  `sceKernelSendNotificationRequest`, as theirs do; `libSceNotification` is no longer linked.
+- The injector's `sceLncUtilGetAppIdOfRunningBigApp` (gk-lzp-lsfg, measured on 13.60) is now a weak import with
+  `sceSystemServiceGetAppIdOfRunningBigApp` (PS5 KBM Bridge, 11.60) as the fallback.
+- *"GTAVI-60-FPS-Patch 2.0: starting"* appears as soon as the payload runs, and every launcher log line is also
+  printed to the sender's connection.
+- `tests/check_imports.py`: the payloads may only need the libraries those working payloads need.
+
 ## 2.0 (2026-12-03): new project
 
 Replaces everything that was in this repository (1.0: a home-screen bundle of PS5 KBM Bridge, VI-Patch, the GTA VI

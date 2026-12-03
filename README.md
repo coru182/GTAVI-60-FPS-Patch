@@ -112,6 +112,10 @@ while it runs.
 
 ## Logs
 
+*"GTAVI-60-FPS-Patch 2.0: starting"* appears as soon as the payload runs. If it never appears, the payload did not
+start: check that it went to port 9021 and was sent whole (it is about 9 MB). The launcher's lines are also printed
+to the sender's connection (shown by `nc` and most PC senders).
+
 - `/data/lpz/auto.txt`: this payload (settings, what was sent, first-person change)
 - `/data/lpz/boot3.txt`, `/data/lpz/mihawk.txt`: frame generation (game patches, 120 Hz, injector)
 - `/data/vi-patch/payload.log`: VI-Patch
@@ -156,6 +160,8 @@ built ELF must not be shared**: build it yourself. The ELF contains no Lossless 
 - `test_fp_remap.c`: the first-person change on a simulated game, with VI-Patch 1.9.1's own routine taken out of
   the downloaded `vi-patch.elf` (the fingerprint, the five masks, half-done and foreign cases).
 - `test_cfg.c`: `settings.txt` and the `vipatch.txt` edits.
+- `check_imports.py`: the payloads only need libraries that payloads known to run on firmware 11.60 need
+  (the SDK's start-up code stops a payload whose library cannot load, before anything else runs).
 - `test_launcher.py`: the launcher on a simulated console (fake loader, game and VI-Patch): what is sent and when,
   files written, first person, one session per boot, classic layout, missing pack, second copy.
 - `drs40_controller.c`: gk-lzp-lsfg's render-scale controller.

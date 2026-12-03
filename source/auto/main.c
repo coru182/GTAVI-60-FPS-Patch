@@ -36,12 +36,7 @@
 #include "../bundle/bundle_cfg.h"
 #include "../bundle/fp_remap.h"
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
-int sceNotificationSend(int userId, bool isLogged, const char *payload);
-static void notify(const char *msg) {
-  char buf[512];
-  snprintf(buf, sizeof buf, "{\"rawData\":{\"viewTemplateType\":\"InteractiveToastTemplateB\",\"channelType\":\"Downloads\",\"useCaseId\":\"IDC\",\"toastOverwriteType\":\"No\",\"isImmediate\":true,\"priority\":100,\"viewData\":{\"message\":{\"body\":\"%s\"}},\"platformViews\":{}},\"createdDateTime\":\"2026-01-01T00:00:00.000Z\",\"expirationDuration\":0,\"queueType\":\"NotificationQueue\",\"viewTemplateType\":\"InteractiveToastTemplateB\",\"localNotificationId\":\"lpzfg\"}", msg);
-  sceNotificationSend(0xFE, true, buf);
-}
+#include "../shared/notify.h"   /* GTAVI-60-FPS-Patch: libkernel notifications (was sceNotificationSend) */
 static pid_t find_game(void) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}; size_t sz = 0; pid_t found = -1;
   if (sysctl(mib, 4, NULL, &sz, NULL, 0)) return -1;
@@ -62,11 +57,16 @@ static pid_t find_game(void) {
 #include <netinet/in.h>
 #include <arpa/inet.h>
 static FILE *g_log;
-static void logf2(const char *msg) { if (g_log) { fprintf(g_log, "%s\n", msg); fflush(g_log); } }
+/* every line also goes to stdout: the loader hands the payload the sender's connection, so a sender that shows the
+ * payload's output (nc, most PC senders) shows progress */
+static void logf2(const char *msg) {
+  if (g_log) { fprintf(g_log, "%s\n", msg); fflush(g_log); }
+  printf("[gtavi-60fps] %s\n", msg); fflush(stdout);
+}
 static void logv(const char *fmt, ...) {
-  if (!g_log) return;
-  va_list ap; va_start(ap, fmt); vfprintf(g_log, fmt, ap); va_end(ap);
-  fputc('\n', g_log); fflush(g_log);
+  char line[512];
+  va_list ap; va_start(ap, fmt); vsnprintf(line, sizeof line, fmt, ap); va_end(ap);
+  logf2(line);
 }
 /* the embedded payloads (paths passed by build.sh) */
 #define STR2(x) #x
@@ -266,7 +266,9 @@ int main(void) {
     return 1;
   }
   g_log = fopen("/data/lpz/auto.txt", "w");
+  notify(BUNDLE_NAME " " BUNDLE_VERSION ": starting");
   logf2(BUNDLE_NAME " " BUNDLE_VERSION " (gk-lzp-lsfg v0.9 + VI-Patch 1.9.1) launcher " LPZ_VERSION ": resident");
+  logv("log: /data/lpz/auto.txt%s", g_log ? "" : " (could not be opened)");
   load_settings();
   const unsigned char *boot3 = g_set.layout == LAYOUT_CLASSIC ? elf_boot3_classic : elf_boot3_moved;
   const unsigned char *boot3_end = g_set.layout == LAYOUT_CLASSIC ? elf_boot3_classic_end : elf_boot3_moved_end;

@@ -48,7 +48,9 @@ echo "GTAVI-60-FPS-Patch $VERSION build ($(clang --version | head -1))"
 PS5CC=(clang --sysroot="$S" -target x86_64-sie-ps5 -isysroot "$S" -isystem "$S/target/include"
        -L "$S/target/lib" -L "$S/target/user/homebrew/lib" -fno-stack-protector -fno-plt -femulated-tls -Wall -O2
        -Wl,--build-id=sha1)
-PS5LIBS=(-lc -lkernel_web -lSceLibcInternal -lSceNet -lSceNotification -lSceSystemService)
+# Only libraries that payloads known to run on firmware 11.60 also load (PS5 KBM Bridge, VI-Patch, the FPS unlocker):
+# the SDK's start-up code stops a payload before main if one cannot be loaded. tests/check_imports.py checks this.
+PS5LIBS=(-lc -lkernel_web -lSceLibcInternal -lSceNet -lSceSystemService)
 # clang < 20 does not add the startup object for the PS5 target (the SDK's prospero-clang adds it the same way)
 [ "$(clang -dumpversion | cut -d. -f1)" -lt 20 ] && PS5LIBS+=("$S/target/lib/crt1.o")
 

@@ -95,12 +95,13 @@ int sceKernelGetAppInfo(pid_t pid, app_info_t *info) {
     for (int i = 0; i < n; ++i) if (p[i].pid == pid) { snprintf(info->title_id, sizeof info->title_id, "%s", p[i].tid); return 0; }
     return -1;
 }
-int sceNotificationSend(int user, bool logged, const char *payload) {
-    (void)user; (void)logged;
+typedef struct { char unused[45]; char message[3075]; } req_t;
+int sceKernelSendNotificationRequest(int device, req_t *req, size_t size, int blocking) {
+    (void)device; (void)blocking;
+    if (size != sizeof *req) return -1;
     char p[512]; snprintf(p, sizeof p, "%s/notify.log", root());
-    const char *b = strstr(payload, "\"body\":\"");
     FILE *f = fopen(p, "a"); if (!f) return -1;
-    if (b) { b += 8; const char *e = strchr(b, '"'); fprintf(f, "%.*s\n", (int)(e ? e - b : 80), b); }
+    fprintf(f, "%s\n", req->message);
     fclose(f); return 0;
 }
 /* GTA VI's memory: the game pid in procs owns game.mem (0x400000 .. 0x400000 + 0xE800000) */

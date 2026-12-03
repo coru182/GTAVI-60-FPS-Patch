@@ -36,7 +36,15 @@
 #include "font_bin.h"
 #ifdef GK_FOCUS_PAUSE
 #include "focus_log.h"
-int sceLncUtilGetAppIdOfRunningBigApp(void);
+/* GTAVI-60-FPS-Patch: weak imports (an unresolved weak import is left at 0 by the SDK's start-up code instead of
+ * stopping the payload); LncUtil is gk-lzp-lsfg's (FW 13.60), SystemService is what PS5 KBM Bridge uses on 11.60 */
+int sceLncUtilGetAppIdOfRunningBigApp(void) __attribute__((weak));
+int sceSystemServiceGetAppIdOfRunningBigApp(void) __attribute__((weak));
+static int running_big_app(void) {
+  if (sceLncUtilGetAppIdOfRunningBigApp) return sceLncUtilGetAppIdOfRunningBigApp();
+  if (sceSystemServiceGetAppIdOfRunningBigApp) return sceSystemServiceGetAppIdOfRunningBigApp();
+  return -1;
+}
 struct focus_watch { char *buf; size_t cap; uint32_t appid, last_focus; int paused;
 #ifdef GK_FOCUS_KEEP_LAST
   int history_rotated;
@@ -49,7 +57,7 @@ static int focus_watch_read(struct focus_watch *w, uint32_t *focus) {
 }
 static int focus_watch_init(struct focus_watch *w, FILE *f) {
   memset(w, 0, sizeof *w);
-  int id = sceLncUtilGetAppIdOfRunningBigApp();
+  int id = running_big_app();
   size_t n = 0;
   if (id <= 0 || id == -1 || sysctlbyname("kern.msgbuf", NULL, &n, NULL, 0) ||
       n < 1024 || n > 1024 * 1024) {
@@ -120,12 +128,7 @@ extern const unsigned char WEIGHTS[];
 extern const unsigned int WEIGHTS_LEN;
 
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
-int sceNotificationSend(int userId, bool isLogged, const char *payload);
-static void notify(const char *msg) {
-  char buf[512];
-  snprintf(buf, sizeof buf, "{\"rawData\":{\"viewTemplateType\":\"InteractiveToastTemplateB\",\"channelType\":\"Downloads\",\"useCaseId\":\"IDC\",\"toastOverwriteType\":\"No\",\"isImmediate\":true,\"priority\":100,\"viewData\":{\"message\":{\"body\":\"%s\"}},\"platformViews\":{}},\"createdDateTime\":\"2026-01-01T00:00:00.000Z\",\"expirationDuration\":0,\"queueType\":\"NotificationQueue\",\"viewTemplateType\":\"InteractiveToastTemplateB\",\"localNotificationId\":\"lpzfg\"}", msg);
-  sceNotificationSend(0xFE, true, buf);
-}
+#include "../shared/notify.h"   /* GTAVI-60-FPS-Patch: libkernel notifications (was sceNotificationSend) */
 #include "menu_logic.h"
 static pid_t find_game(void) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}; size_t sz = 0; pid_t found = -1;
