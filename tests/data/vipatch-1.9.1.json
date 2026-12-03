@@ -1,0 +1,1553 @@
+{
+ "source": "ZiZc3/VI-Patch 1.9.1 (a65de04) src/patches.h GROUPS, addresses and lengths only",
+ "groups": [
+  {
+   "name": "60 FPS",
+   "default": 1,
+   "ranges": [
+    [
+     180008096,
+     4
+    ],
+    [
+     66535155,
+     8
+    ],
+    [
+     69126193,
+     8
+    ],
+    [
+     67972065,
+     7
+    ],
+    [
+     66534993,
+     6
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "40 FPS",
+   "default": 0,
+   "ranges": [
+    [
+     180008096,
+     4
+    ],
+    [
+     66535155,
+     8
+    ],
+    [
+     69126193,
+     8
+    ],
+    [
+     67972065,
+     7
+    ],
+    [
+     66534993,
+     6
+    ],
+    [
+     66534999,
+     7
+    ],
+    [
+     67972040,
+     7
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "1080p",
+   "default": 0,
+   "ranges": [
+    [
+     103722432,
+     21
+    ]
+   ],
+   "zero_original": [
+    false
+   ]
+  },
+  {
+   "name": "720p",
+   "default": 0,
+   "ranges": [
+    [
+     103722432,
+     21
+    ]
+   ],
+   "zero_original": [
+    false
+   ]
+  },
+  {
+   "name": "First person",
+   "default": 0,
+   "ranges": [
+    [
+     150377184,
+     156
+    ],
+    [
+     79421509,
+     19
+    ]
+   ],
+   "zero_original": [
+    true,
+    false
+   ]
+  },
+  {
+   "name": "No Vignette",
+   "default": 0,
+   "ranges": [
+    [
+     10953392,
+     1
+    ],
+    [
+     10953934,
+     1
+    ]
+   ],
+   "zero_original": [
+    false,
+    false
+   ]
+  },
+  {
+   "name": "No depth of field",
+   "default": 0,
+   "ranges": [
+    [
+     67261115,
+     1
+    ]
+   ],
+   "zero_original": [
+    false
+   ]
+  },
+  {
+   "name": "No lens flare",
+   "default": 0,
+   "ranges": [
+    [
+     10956814,
+     4
+    ],
+    [
+     10956788,
+     4
+    ],
+    [
+     10954729,
+     23
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "No Motion Blur",
+   "default": 0,
+   "ranges": [
+    [
+     59687151,
+     5
+    ],
+    [
+     59687474,
+     5
+    ]
+   ],
+   "zero_original": [
+    false,
+    false
+   ]
+  },
+  {
+   "name": "No Bloom",
+   "default": 0,
+   "ranges": [
+    [
+     150388480,
+     90
+    ],
+    [
+     10957498,
+     5
+    ]
+   ],
+   "zero_original": [
+    true,
+    false
+   ]
+  },
+  {
+   "name": "No Camera Shake",
+   "default": 0,
+   "ranges": [
+    [
+     15494208,
+     4
+    ],
+    [
+     73908129,
+     6
+    ],
+    [
+     73909780,
+     5
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Freecam",
+   "default": 0,
+   "ranges": [
+    [
+     150384640,
+     945
+    ],
+    [
+     138475635,
+     7
+    ],
+    [
+     10984268,
+     7
+    ]
+   ],
+   "zero_original": [
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Gyro aim",
+   "default": 0,
+   "ranges": [
+    [
+     243035136,
+     120
+    ],
+    [
+     150382080,
+     512
+    ],
+    [
+     150382592,
+     512
+    ],
+    [
+     150383104,
+     351
+    ],
+    [
+     150387712,
+     450
+    ],
+    [
+     138486786,
+     7
+    ]
+   ],
+   "zero_original": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "name": "120 Hz",
+   "default": 1,
+   "ranges": [
+    [
+     150388224,
+     240
+    ]
+   ],
+   "zero_original": [
+    true
+   ]
+  },
+  {
+   "name": "Custom radio",
+   "default": 0,
+   "ranges": [
+    [
+     150385664,
+     44
+    ],
+    [
+     14956924,
+     7
+    ],
+    [
+     150385840,
+     34
+    ],
+    [
+     150385888,
+     34
+    ],
+    [
+     7183630,
+     7
+    ],
+    [
+     7187641,
+     7
+    ],
+    [
+     150385952,
+     67
+    ],
+    [
+     112006018,
+     6
+    ],
+    [
+     150386032,
+     33
+    ],
+    [
+     28607152,
+     7
+    ],
+    [
+     150386500,
+     40
+    ],
+    [
+     14958955,
+     12
+    ]
+   ],
+   "zero_original": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false
+   ]
+  },
+  {
+   "name": "Skip intro logos",
+   "default": 0,
+   "ranges": [
+    [
+     71794512,
+     16
+    ],
+    [
+     71794499,
+     9
+    ]
+   ],
+   "zero_original": [
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Weather fix",
+   "default": 1,
+   "ranges": [
+    [
+     150381568,
+     506
+    ],
+    [
+     22134565,
+     7
+    ]
+   ],
+   "zero_original": [
+    true,
+    false
+   ]
+  },
+  {
+   "name": "Weather fix Classic",
+   "default": 0,
+   "ranges": [
+    [
+     21918753,
+     9
+    ],
+    [
+     21918764,
+     6
+    ],
+    [
+     21918773,
+     4
+    ],
+    [
+     21918777,
+     5
+    ],
+    [
+     21918789,
+     4
+    ],
+    [
+     21918797,
+     3
+    ],
+    [
+     21918879,
+     4
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "No clothing",
+   "default": 0,
+   "ranges": [
+    [
+     150377856,
+     378
+    ],
+    [
+     150378496,
+     893
+    ],
+    [
+     150380544,
+     501
+    ],
+    [
+     150381470,
+     88
+    ],
+    [
+     150384128,
+     109
+    ],
+    [
+     96702303,
+     5
+    ],
+    [
+     113754619,
+     5
+    ]
+   ],
+   "zero_original": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Mandy replaces Lucia",
+   "default": 0,
+   "ranges": [
+    [
+     150378240,
+     233
+    ],
+    [
+     150383616,
+     286
+    ],
+    [
+     150379392,
+     1127
+    ],
+    [
+     113754779,
+     5
+    ],
+    [
+     18072204,
+     5
+    ]
+   ],
+   "zero_original": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Vicky replaces Lucia",
+   "default": 0,
+   "ranges": [
+    [
+     150378240,
+     233
+    ],
+    [
+     150383616,
+     286
+    ],
+    [
+     150379392,
+     1127
+    ],
+    [
+     113754779,
+     5
+    ],
+    [
+     18072204,
+     5
+    ]
+   ],
+   "zero_original": [
+    true,
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Close game fix",
+   "default": 0,
+   "ranges": [
+    [
+     106382258,
+     1
+    ]
+   ],
+   "zero_original": [
+    false
+   ]
+  },
+  {
+   "name": "Uncensored",
+   "default": 0,
+   "ranges": [
+    [
+     138918052,
+     8
+    ]
+   ],
+   "zero_original": [
+    false
+   ]
+  },
+  {
+   "name": "PS5 preset on PS5 Pro with PSSR",
+   "default": 0,
+   "ranges": [
+    [
+     17240084,
+     4
+    ],
+    [
+     29976147,
+     4
+    ],
+    [
+     55614532,
+     4
+    ],
+    [
+     59665085,
+     4
+    ],
+    [
+     65076075,
+     4
+    ],
+    [
+     66526944,
+     4
+    ],
+    [
+     68966530,
+     4
+    ],
+    [
+     71976675,
+     4
+    ],
+    [
+     72989869,
+     4
+    ],
+    [
+     72996192,
+     4
+    ],
+    [
+     104789680,
+     4
+    ],
+    [
+     116747287,
+     4
+    ],
+    [
+     138579432,
+     4
+    ],
+    [
+     138579461,
+     4
+    ],
+    [
+     138579653,
+     4
+    ],
+    [
+     138579682,
+     4
+    ],
+    [
+     138586229,
+     4
+    ],
+    [
+     138586258,
+     4
+    ],
+    [
+     138586454,
+     4
+    ],
+    [
+     138586483,
+     4
+    ],
+    [
+     139577979,
+     4
+    ],
+    [
+     146205368,
+     4
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "PS5 preset on PS5 Pro with TAA",
+   "default": 0,
+   "ranges": [
+    [
+     996423,
+     4
+    ],
+    [
+     996490,
+     4
+    ],
+    [
+     1011236,
+     4
+    ],
+    [
+     1011315,
+     4
+    ],
+    [
+     1011732,
+     4
+    ],
+    [
+     1011797,
+     4
+    ],
+    [
+     1030601,
+     4
+    ],
+    [
+     3498629,
+     4
+    ],
+    [
+     17240084,
+     4
+    ],
+    [
+     21586162,
+     4
+    ],
+    [
+     21600166,
+     4
+    ],
+    [
+     29976147,
+     4
+    ],
+    [
+     43595058,
+     4
+    ],
+    [
+     45072743,
+     4
+    ],
+    [
+     55614532,
+     4
+    ],
+    [
+     59081290,
+     4
+    ],
+    [
+     59081374,
+     4
+    ],
+    [
+     59081692,
+     4
+    ],
+    [
+     59665085,
+     4
+    ],
+    [
+     65076075,
+     4
+    ],
+    [
+     66526944,
+     4
+    ],
+    [
+     68966530,
+     4
+    ],
+    [
+     71976675,
+     4
+    ],
+    [
+     72989869,
+     4
+    ],
+    [
+     72996192,
+     4
+    ],
+    [
+     103702261,
+     4
+    ],
+    [
+     103702413,
+     4
+    ],
+    [
+     103704426,
+     4
+    ],
+    [
+     103705752,
+     4
+    ],
+    [
+     104789680,
+     4
+    ],
+    [
+     105035644,
+     4
+    ],
+    [
+     105581004,
+     4
+    ],
+    [
+     105582656,
+     4
+    ],
+    [
+     116747287,
+     4
+    ],
+    [
+     138579432,
+     4
+    ],
+    [
+     138579461,
+     4
+    ],
+    [
+     138579653,
+     4
+    ],
+    [
+     138579682,
+     4
+    ],
+    [
+     138586229,
+     4
+    ],
+    [
+     138586258,
+     4
+    ],
+    [
+     138586454,
+     4
+    ],
+    [
+     138586483,
+     4
+    ],
+    [
+     139577979,
+     4
+    ],
+    [
+     146205368,
+     4
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "No Dark Edges",
+   "default": 0,
+   "ranges": [
+    [
+     105608294,
+     8
+    ],
+    [
+     105608321,
+     8
+    ],
+    [
+     105608335,
+     9
+    ],
+    [
+     105608523,
+     8
+    ],
+    [
+     105608537,
+     9
+    ]
+   ],
+   "zero_original": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Unlock hidden settings",
+   "default": 1,
+   "ranges": [
+    [
+     166500288,
+     80
+    ],
+    [
+     243038480,
+     104
+    ],
+    [
+     166500368,
+     80
+    ],
+    [
+     243038584,
+     104
+    ],
+    [
+     166500448,
+     80
+    ],
+    [
+     243038688,
+     104
+    ],
+    [
+     166500528,
+     80
+    ],
+    [
+     243038792,
+     104
+    ],
+    [
+     166500608,
+     80
+    ],
+    [
+     243038896,
+     104
+    ],
+    [
+     166500688,
+     80
+    ],
+    [
+     243039000,
+     104
+    ],
+    [
+     166500768,
+     80
+    ],
+    [
+     243039104,
+     104
+    ],
+    [
+     166508544,
+     815
+    ],
+    [
+     166500848,
+     80
+    ],
+    [
+     243036192,
+     104
+    ],
+    [
+     86939210,
+     2
+    ],
+    [
+     179932132,
+     4
+    ],
+    [
+     179932136,
+     4
+    ],
+    [
+     179932140,
+     4
+    ],
+    [
+     179932148,
+     8
+    ],
+    [
+     179932156,
+     4
+    ],
+    [
+     179932164,
+     4
+    ],
+    [
+     150377472,
+     331
+    ],
+    [
+     22134572,
+     6
+    ],
+    [
+     179770169,
+     8
+    ],
+    [
+     179770197,
+     1
+    ],
+    [
+     179787814,
+     8
+    ],
+    [
+     179931896,
+     4
+    ],
+    [
+     179931900,
+     4
+    ],
+    [
+     179931908,
+     4
+    ],
+    [
+     179931916,
+     4
+    ],
+    [
+     179931924,
+     4
+    ],
+    [
+     179931932,
+     8
+    ],
+    [
+     166503424,
+     1024
+    ],
+    [
+     166504448,
+     1024
+    ],
+    [
+     166505472,
+     1024
+    ],
+    [
+     166506496,
+     1024
+    ],
+    [
+     166507520,
+     1024
+    ],
+    [
+     150386816,
+     79
+    ],
+    [
+     32944960,
+     8
+    ],
+    [
+     166502464,
+     48
+    ],
+    [
+     166502512,
+     24
+    ],
+    [
+     166502544,
+     288
+    ],
+    [
+     243036672,
+     16
+    ],
+    [
+     166502832,
+     80
+    ],
+    [
+     243037440,
+     104
+    ],
+    [
+     166502912,
+     80
+    ],
+    [
+     243037544,
+     104
+    ],
+    [
+     166502992,
+     80
+    ],
+    [
+     243037648,
+     104
+    ],
+    [
+     166503072,
+     80
+    ],
+    [
+     243037752,
+     104
+    ],
+    [
+     166503152,
+     80
+    ],
+    [
+     243037856,
+     104
+    ],
+    [
+     166503232,
+     80
+    ],
+    [
+     243037960,
+     104
+    ],
+    [
+     166503312,
+     80
+    ],
+    [
+     243038064,
+     104
+    ],
+    [
+     166500048,
+     80
+    ],
+    [
+     243038168,
+     104
+    ],
+    [
+     166500128,
+     80
+    ],
+    [
+     243038272,
+     104
+    ],
+    [
+     166500208,
+     80
+    ],
+    [
+     243038376,
+     104
+    ],
+    [
+     243036864,
+     152
+    ],
+    [
+     150377804,
+     49
+    ],
+    [
+     150386896,
+     129
+    ],
+    [
+     150387028,
+     62
+    ],
+    [
+     85794942,
+     7
+    ],
+    [
+     86765680,
+     5
+    ]
+   ],
+   "zero_original": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Ultrawide 21:9",
+   "default": 0,
+   "ranges": [
+    [
+     150381088,
+     76
+    ],
+    [
+     26656828,
+     8
+    ],
+    [
+     10986252,
+     8
+    ]
+   ],
+   "zero_original": [
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "Ultrawide 32:9",
+   "default": 0,
+   "ranges": [
+    [
+     150381088,
+     76
+    ],
+    [
+     26656828,
+     8
+    ],
+    [
+     10986252,
+     8
+    ]
+   ],
+   "zero_original": [
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "FOV",
+   "default": 1,
+   "ranges": [
+    [
+     150381168,
+     302
+    ],
+    [
+     150388648,
+     80
+    ],
+    [
+     10986331,
+     8
+    ],
+    [
+     10986572,
+     8
+    ],
+    [
+     10978853,
+     7
+    ],
+    [
+     26656828,
+     8
+    ]
+   ],
+   "zero_original": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "runtime": [
+  {
+   "feature": "Custom radio",
+   "start": 243032064,
+   "end": 243034880,
+   "what": "station copy RC_CLONE (size not fixed; up to the gyro state)"
+  },
+  {
+   "feature": "Custom radio",
+   "start": 243035328,
+   "end": 243035776,
+   "what": "radio inject state RI_ST 0xe7c6e00 + 0x80, blank 0xe7c6e78"
+  },
+  {
+   "feature": "Custom radio",
+   "start": 243035904,
+   "end": 243035988,
+   "what": "custom radio request / guard counters"
+  },
+  {
+   "feature": "Custom radio",
+   "start": 243036544,
+   "end": 243036608,
+   "what": "capture result CAP_RES"
+  },
+  {
+   "feature": "Custom radio",
+   "start": 150384240,
+   "end": 150384552,
+   "what": "radio icon hook RI_ICONHOOK"
+  },
+  {
+   "feature": "Custom radio",
+   "start": 150384608,
+   "end": 150384640,
+   "what": "song line blank RI_BLANK"
+  },
+  {
+   "feature": "Custom radio",
+   "start": 150387104,
+   "end": 150387695,
+   "what": "radio inject code RI_CAVE"
+  },
+  {
+   "feature": "Gyro aim",
+   "start": 243034880,
+   "end": 243035136,
+   "what": "gyro state GY_S (settings every second)"
+  },
+  {
+   "feature": "Unlock hidden settings",
+   "start": 243039232,
+   "end": 243039488,
+   "what": "Color filter host buffer CF_HOST_BUF (VI-PATCH tab rows)"
+  },
+  {
+   "feature": "Unlock hidden settings",
+   "start": 243039488,
+   "end": 243039560,
+   "what": "VI-PATCH tab switch values OWNTOG_VAL_0..17"
+  },
+  {
+   "feature": "Freecam",
+   "start": 243039744,
+   "end": 243039872,
+   "what": "freecam state FC_S"
+  },
+  {
+   "feature": "120 Hz",
+   "start": 243039872,
+   "end": 243039928,
+   "what": "120 Hz state HZ_S"
+  },
+  {
+   "feature": "120 Hz",
+   "start": 171878912,
+   "end": 171878920,
+   "what": "sceVideoOutOpen GOT slot HZ_GOT"
+  },
+  {
+   "feature": "Mandy replaces Lucia",
+   "start": 243039936,
+   "end": 243039956,
+   "what": "swapstream state"
+  },
+  {
+   "feature": "Vicky replaces Lucia",
+   "start": 243039936,
+   "end": 243039956,
+   "what": "swapstream state"
+  },
+  {
+   "feature": "Weather fix",
+   "start": 243040000,
+   "end": 243040008,
+   "what": "Weather fix 3.3 key WFIX_KEY"
+  },
+  {
+   "feature": "Unlock hidden settings",
+   "start": 243040032,
+   "end": 243040048,
+   "what": "weather / time / season / cycle row requests RQ_*"
+  },
+  {
+   "feature": "Ultrawide 21:9",
+   "start": 243040064,
+   "end": 243040088,
+   "what": "ultrawide state"
+  },
+  {
+   "feature": "Ultrawide 32:9",
+   "start": 243040064,
+   "end": 243040088,
+   "what": "ultrawide state"
+  },
+  {
+   "feature": "FOV",
+   "start": 243040128,
+   "end": 243040144,
+   "what": "FOV values FOV_S / FOV_SFP"
+  },
+  {
+   "feature": "No Motion Blur",
+   "start": 207799304,
+   "end": 207799312,
+   "what": "motion blur strength floats MB_STR (zeroed while on)"
+  }
+ ]
+}

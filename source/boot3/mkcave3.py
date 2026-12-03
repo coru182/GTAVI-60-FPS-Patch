@@ -1,0 +1,159 @@
+"""LPZ boot3 - rotina que substitui a chamada do jogo a sceVideoOutRegisterBuffers2 (0x851e0d5): 3o buffer de tela.
+Na 1a vez: se o jogo esta em HDR (byte de formato 24 em 0xE7BBA94, o mesmo que o jogo le logo antes do registro),
+o bit 0 em STATE+0x24 autoriza um terceiro buffer do mesmo formato 10-bit do jogo (HDR experimental).
+Sem o bit, HDR continua bloqueado. Em SDR: aloca e mapeia um buffer 4K (32 MiB), poe
+na tabela do jogo logo apos os dele e registra count+1. Se o jogo registrar os seus buffers de novo, reusa o buffer
+existente e acrescenta-o de novo; nao aloca outro. Depois segue para o stub original.
+Estado (CAVE_STATE): +0 estado (2 = pronto, 3 = HDR: nada feito), +4 indice do 3o, +8 va, +0x10 phys, +0x18 rc alloc,
++0x1c rc map, +0x20 count original, +0x24 HDR autorizado, +0x28 confirmacao 120 Hz do boot3,
++0x2c formato no registro (24/28),
++0x30 registros extras, +0x34 re-adicoes, +0x38 tipo da memoria (11 SDR / 12 HDR inicial).
+Monta com o clang (sintaxe Intel);
+enderecos absolutos (eboot em 0x400000)."""
+import os, subprocess, tempfile
+B = 0x400000
+# GTAVI-60-FPS-Patch: the routine's address comes from source/shared/layout.h (build.sh exports it); the defaults are
+# gk-lzp-lsfg v0.9's ("classic").
+CAVE = B + int(os.environ.get('GKL_CAVE3_RVA', '0x8f6bc00'), 0)
+CAVE_MAX = int(os.environ.get('GKL_CAVE3_MAX', '0x400'), 0)
+STATE = B + int(os.environ.get('GKL_CAVE_STATE_RVA', '0xE7C6F80'), 0)
+                               # 0x80 bytes just below the frame-gen state page (0xE7C7000). Was 0xE7C7F00, where other game
+                               # patches (ps-patch-system) keep an 8-byte record and overwrote ours (LPZ PR #12). boot3
+                               # checks the 0x80 bytes are zero before using them.
+FMT = B + 0xE7BBA94            # formato dos buffers de tela do jogo: 28 SDR (8 bits), 24 HDR (10 bits)
+REG2, ALLOC, MAP, DMSIZE = B + 0x8f678e0, B + 0x8f669f0, B + 0x8f66a10, B + 0x8f66a00
+HOOK = B + 0x851e0d5
+src = f"""
+.intel_syntax noprefix
+push rbp
+mov rbp, rsp
+push rdi
+push rsi
+push rdx
+push rcx
+push r8
+push r9
+sub rsp, 0x20
+movabs rax, {STATE:#x}
+cmp dword ptr [rax], 2
+je again
+cmp dword ptr [rax], 0
+jne done
+mov dword ptr [rax + 0x20], r8d
+movabs rcx, {FMT:#x}
+movzx ecx, byte ptr [rcx]
+mov dword ptr [rax + 0x2c], ecx
+cmp ecx, 24
+jne sdr
+test byte ptr [rax + 0x24], 1
+jnz sdr
+mov dword ptr [rax], 3
+jmp done
+sdr:
+mov dword ptr [rax], 1
+movabs rax, {DMSIZE:#x}
+call rax
+xor edi, edi
+mov rsi, rax
+mov edx, 0x2000000
+mov ecx, 0x200000
+movabs r8, {STATE:#x}
+cmp dword ptr [r8 + 0x2c], 24
+mov r8d, 11
+jne alloc
+mov r8d, 12
+alloc:
+movabs rax, {STATE:#x}
+mov dword ptr [rax + 0x38], r8d
+lea r9, [rsp]
+movabs rax, {ALLOC:#x}
+call rax
+movabs rdx, {STATE:#x}
+mov dword ptr [rdx + 0x18], eax
+test eax, eax
+js done
+mov qword ptr [rsp + 8], 0
+lea rdi, [rsp + 8]
+mov esi, 0x2000000
+mov edx, 0x33
+xor ecx, ecx
+mov r8, qword ptr [rsp]
+mov r9d, 0x200000
+movabs rax, {MAP:#x}
+call rax
+movabs rdx, {STATE:#x}
+mov dword ptr [rdx + 0x1c], eax
+test eax, eax
+js done
+mov rax, qword ptr [rsp + 8]
+mov qword ptr [rdx + 8], rax
+mov rcx, qword ptr [rsp]
+mov qword ptr [rdx + 0x10], rcx
+mov rcx, qword ptr [rbp - 0x20]
+mov r8d, dword ptr [rbp - 0x28]
+mov dword ptr [rdx + 4], r8d
+shl r8, 5
+add rcx, r8
+mov qword ptr [rcx], rax
+mov qword ptr [rcx + 8], 0
+mov qword ptr [rcx + 0x10], 0
+mov qword ptr [rcx + 0x18], 0
+inc dword ptr [rbp - 0x28]
+mov dword ptr [rdx], 2
+jmp done
+again:
+inc dword ptr [rax + 0x30]
+movabs rcx, {FMT:#x}
+movzx ecx, byte ptr [rcx]
+cmp ecx, 24
+jne readd_ok
+cmp dword ptr [rax + 0x38], 12
+jne done
+readd_ok:
+cmp dword ptr [rbp - 0x18], 0
+jne done
+mov r8d, dword ptr [rbp - 0x28]
+cmp r8d, dword ptr [rax + 0x20]
+jne done
+cmp r8d, dword ptr [rax + 4]
+jne done
+mov dword ptr [rax + 0x2c], ecx
+mov rcx, qword ptr [rbp - 0x20]
+shl r8, 5
+add rcx, r8
+mov rdx, qword ptr [rax + 8]
+mov qword ptr [rcx], rdx
+mov qword ptr [rcx + 8], 0
+mov qword ptr [rcx + 0x10], 0
+mov qword ptr [rcx + 0x18], 0
+inc dword ptr [rbp - 0x28]
+inc dword ptr [rax + 0x34]
+done:
+add rsp, 0x20
+pop r9
+pop r8
+pop rcx
+pop rdx
+pop rsi
+pop rdi
+pop rbp
+"""
+CLANG = os.environ.get('CLANG', 'clang')          # LLVM tools (on PATH, or named by CLANG / OBJCOPY)
+OBJCOPY = os.environ.get('OBJCOPY', 'llvm-objcopy')
+tmp = tempfile.mkdtemp()
+s, o, b = (os.path.join(tmp, x) for x in ('c.s', 'c.o', 'c.bin'))
+open(s, 'w').write(src)
+subprocess.check_call([CLANG, '-target', 'x86_64-unknown-none', '-c', s, '-o', o])
+subprocess.check_call([OBJCOPY, '-O', 'binary', '--only-section=.text', o, b])
+code = open(b, 'rb').read()
+code += b'\xe9' + ((REG2 - (CAVE + len(code) + 5)) & 0xffffffff).to_bytes(4, 'little')   # jmp REG2
+hook = b'\xe8' + ((CAVE - (HOOK + 5)) & 0xffffffff).to_bytes(4, 'little')                 # call CAVE
+assert len(code) <= CAVE_MAX, (len(code), CAVE_MAX)                                      # espaco livre
+if CAVE == B + 0x8f6bc00:                     # classic layout: the call must stay the one of the earlier release
+    old = open('cave_3buf.h').read()
+    assert ('CAVE_CALL[5] = {%s}' % ','.join(str(x) for x in hook)) in old, 'chamada diferente da versao anterior'
+with open(os.environ.get('GKL_CAVE_OUT', 'cave.h'), 'w', newline='\n') as f:   # GTAVI-60-FPS-Patch: per-layout output
+    f.write('#define CAVE_ADDR %#xULL\n#define CAVE_STATE %#xULL\n#define CAVE_HOOK %#xULL\n' % (CAVE, STATE, HOOK))
+    f.write('static const uint8_t CAVE_CODE[%d] = {%s};\n' % (len(code), ','.join(str(x) for x in code)))
+    f.write('static const uint8_t CAVE_CALL[5] = {%s};\nstatic const uint8_t CAVE_ORIG[5] = {0xe8, 0x06, 0x98, 0xa4, 0x00};\n' % ','.join(str(x) for x in hook))
+print(len(code), 'bytes; chamada', hook.hex())

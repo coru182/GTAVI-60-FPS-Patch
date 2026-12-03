@@ -1,0 +1,8 @@
+# build output (contains VI-Patch: never commit)
+/out/
+/build/
+/install/
+/local-builder/
+*.elf
+*.pack
+__pycache__/

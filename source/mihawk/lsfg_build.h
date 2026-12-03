@@ -1,0 +1,432 @@
+/* LPZ Framegen - modo Lossless (LSFG): monta codigo, tabelas de descritores e listas de comandos
+ * a partir das sequencias geradas pelo fg/lsfg/mklsfg.py (shaders do Lossless.dll do jogador).
+ * Tres escalas de fluxo (50/65/75% de 4K). Incluido em main.c depois de tdesc/sh/barrier/upload. */
+#pragma once
+#ifdef NO_LSFG
+/* versao de distribuicao: so o MihawkGen (nenhum shader do Lossless.dll no programa). Os outros tipos ficam vazios,
+ * e o menu/config nunca os escolhem. */
+#include "../lsfg/lsfg_types.h"
+static const struct lp_pipe LP50, LP65, LP75, LQ50, LH50;
+static struct lp_pipe LG50;
+static unsigned char *g_lsfg_pack;
+_Static_assert(sizeof(struct lp_pack_head) == 200, "LSFG pack header ABI");
+_Static_assert(sizeof(struct lp_kernel) == 36, "LSFG kernel ABI");
+_Static_assert(sizeof(struct lp_image) == 24, "LSFG image ABI");
+_Static_assert(sizeof(struct lp_pass) == 80, "LSFG pass ABI");
+static int lp_pack_load(const char *path, char *why, size_t whysz) {
+  FILE *pf = fopen(path, "rb");
+  if (!pf) { snprintf(why, whysz, "missing %s", path); return 0; }
+  if (fseek(pf, 0, SEEK_END)) { fclose(pf); snprintf(why, whysz, "seek failed"); return 0; }
+  long sz = ftell(pf);
+  if (sz < (long)sizeof(struct lp_pack_head) || sz > (8 << 20) || fseek(pf, 0, SEEK_SET)) {
+    fclose(pf); snprintf(why, whysz, "invalid pack size %ld", sz); return 0;
+  }
+  unsigned char *b = malloc((size_t)sz);
+  if (!b || fread(b, 1, (size_t)sz, pf) != (size_t)sz) {
+    fclose(pf); free(b); snprintf(why, whysz, "pack read failed"); return 0;
+  }
+  fclose(pf);
+  struct lp_pack_head h; memcpy(&h, b, sizeof h);
+  #define AL4(x) (((x) + 3u) & ~3u)
+  uint64_t need = sizeof h + (uint64_t)h.nkernels * sizeof(struct lp_kernel)
+    + (uint64_t)h.nimages * sizeof(struct lp_image) + (uint64_t)h.npasses * sizeof(struct lp_pass)
+    + AL4((uint64_t)h.nhipatch * 4) + AL4((uint64_t)h.consts_len) + AL4((uint64_t)h.code_len);
+  if (memcmp(h.magic, LPZ_PACK_MAGIC, 8) || h.abi != LPZ_PACK_ABI || h.reserved ||
+      !h.nkernels || h.nkernels > 256 || !h.nimages || h.nimages > 4096 ||
+      !h.npasses || h.npasses > 4096 || h.nhipatch > 4096 ||
+      h.flow_pct != 50 || h.flow_w != 1920 || h.flow_h != 1080 ||
+      h.nvar != 3 || h.table_sz < 32 || h.table_sz > 4096 ||
+      h.quality || h.need_ext || h.consts_len % 48 ||
+      h.null_img < 0 || (uint32_t)h.null_img >= h.nimages ||
+      h.total > (160ULL << 20) || h.total < h.off_images || need != (uint64_t)sz ||
+      h.code_len > h.off_tables ||
+      h.off_tables + 6ULL * h.npasses * h.table_sz > h.off_mark ||
+      h.off_mark + 0x1000 > h.off_const ||
+      h.off_const + h.consts_len > h.off_stream ||
+      h.off_stream + 8 * MH_STREAM_SLOT > h.off_ui ||
+      h.off_ui + 4096 + FONT_LEN > h.off_images) {
+    free(b); snprintf(why, whysz, "unsupported or corrupt LSFG pack"); return 0;
+  }
+  unsigned char *q = b + sizeof h;
+  const struct lp_kernel *kernels = (const struct lp_kernel *)q; q += h.nkernels * sizeof(struct lp_kernel);
+  const struct lp_image *images = (const struct lp_image *)q; q += h.nimages * sizeof(struct lp_image);
+  const struct lp_pass *passes = (const struct lp_pass *)q; q += h.npasses * sizeof(struct lp_pass);
+  const uint32_t *hipatch = (const uint32_t *)q; q += AL4((uint64_t)h.nhipatch * 4);
+  const unsigned char *consts = q; q += AL4((uint64_t)h.consts_len);
+  const unsigned char *code = q;
+  #undef AL4
+  uint32_t psbc_count = 0;
+  for (uint32_t i = 0; i < h.nkernels; i++) {
+    if (kernels[i].off >= h.code_len) {
+      free(b); snprintf(why, whysz, "invalid kernel %u", i); return 0;
+    }
+    psbc_count += kernels[i].psbc != 0;
+  }
+  if (psbc_count != 25) { free(b); snprintf(why, whysz, "expected 25 LSFG shaders, got %u", psbc_count); return 0; }
+  for (uint32_t i = 0; i < h.nhipatch; i++) {
+    if (hipatch[i] >= h.code_len / 4) {
+      free(b); snprintf(why, whysz, "invalid code patch %u", i); return 0;
+    }
+  }
+  for (uint32_t i = 0; i < h.nimages; i++) {
+    if ((uint64_t)images[i].off + images[i].size > h.total - h.off_images ||
+        !images[i].w || !images[i].h) {
+      free(b); snprintf(why, whysz, "invalid image %u", i); return 0;
+    }
+  }
+  for (uint32_t i = 0; i < h.npasses; i++) {
+    const struct lp_pass *p = &passes[i];
+    if (p->k >= h.nkernels || p->nbind > 16) {
+      free(b); snprintf(why, whysz, "invalid pass %u", i); return 0;
+    }
+    for (int j = 0; j < p->nbind; j++) {
+      int ref = p->ref[j]; char ty = p->type[j];
+      if (ty != 'U' && ty != 'B' && ty != 'P' && ty != 'T' && ty != 'I') {
+        free(b); snprintf(why, whysz, "invalid binding %u:%d", i, j); return 0;
+      }
+      if (ref >= 0 && (uint32_t)ref >= h.nimages) {
+        free(b); snprintf(why, whysz, "invalid image %u:%d", i, j); return 0;
+      }
+      if (ref < 0 && ((ty == 'U' && (ref > -100 ||
+          (uint32_t)(-100 - ref) >= h.consts_len / 48)) ||
+          ((ty == 'T' || ty == 'I') && ref != -1 && ref != -2 && ref != -3) ||
+          (ty == 'B' && ref != -11))) {
+        free(b); snprintf(why, whysz, "invalid negative binding %u:%d", i, j); return 0;
+      }
+    }
+  }
+  memset(&LG50, 0, sizeof LG50);
+  LG50.kernels = kernels; LG50.images = images; LG50.passes = passes;
+  LG50.hipatch = hipatch; LG50.consts = consts; LG50.code = code;
+  LG50.nkernels = h.nkernels; LG50.nimages = h.nimages; LG50.npasses = h.npasses;
+  LG50.nhipatch = h.nhipatch; LG50.consts_len = h.consts_len; LG50.code_len = h.code_len;
+  LG50.off_tables = h.off_tables; LG50.off_mark = h.off_mark; LG50.off_const = h.off_const;
+  LG50.off_stream = h.off_stream; LG50.off_ui = h.off_ui; LG50.off_images = h.off_images;
+  LG50.total = h.total; LG50.flow_w = h.flow_w; LG50.flow_h = h.flow_h;
+  LG50.null_img = h.null_img; LG50.nvar = h.nvar; LG50.table_sz = h.table_sz;
+  LG50.flow_pct = h.flow_pct; LG50.off_scratch = h.off_scratch;
+  LG50.scr_waves = h.scr_waves; LG50.scr_wave = h.scr_wave; LG50.quality = h.quality;
+  for (int i = 0; i < 8; i++) LG50.cap_img[i] = h.cap_img[i];
+  LG50.cap_w = h.cap_w; LG50.cap_h = h.cap_h; LG50.cap_x = h.cap_x; LG50.cap_y = h.cap_y;
+  LG50.need_ext = h.need_ext;
+  g_lsfg_pack = b;
+  snprintf(why, whysz, "loaded %u kernels, %u passes, %llu MiB GPU allocation",
+           h.nkernels, h.npasses, (unsigned long long)(h.total >> 20));
+  return 1;
+}
+#ifdef WITH_VG   /* "Game vectors": frame gen from the game's own motion vectors and depth only (no network, no Lossless) */
+#include "../lsfg/lsfg_pipe_vgp.h"
+#else
+static const struct lp_pipe VGP;
+#endif
+#ifdef WITH_CAP  /* "Capture (test)": no frame gen; dumps colour, raw motion vectors and depth at the flip for the PC */
+#include "../lsfg/lsfg_pipe_lpcap.h"
+#else
+static const struct lp_pipe LPCAP;
+#endif
+#ifdef WITH_MGV  /* "MihawkGen + Guard (vectors first)": Balanced with vg_guard_vf */
+#include "../lsfg/lsfg_pipe_mgv.h"
+#else
+static const struct lp_pipe MGV;
+#endif
+#else
+#include "../lsfg/lsfg_pipe_lp50.h"
+#include "../lsfg/lsfg_pipe_lp65.h"
+#include "../lsfg/lsfg_pipe_lp75.h"
+#include "../lsfg/lsfg_pipe_lq50.h"
+#include "../lsfg/lsfg_pipe_lpcap.h"
+#include "../lsfg/lsfg_pipe_vg.h"
+#include "../lsfg/lsfg_pipe_lh50.h"
+#include "../lsfg/lsfg_pipe_lg50.h"
+#ifdef WITH_MGV
+#include "../lsfg/lsfg_pipe_mgv.h"
+#else
+static const struct lp_pipe MGV;
+#endif
+#endif
+#include "../lsfg/lsfg_pipe_mg.h"
+/* tipos: 1..3 = performance 50/65/75%, 4 = qualidade 50% */
+static const struct lp_pipe *const LP_PIPES[] = {&LP50, &LP65, &LP75, &LQ50, &LPCAP, &VGP, &LH50, &LG50, &MG, &MGV};   /* 5 captura, 6 vetores do jogo, 7 hibrido, 8 Lossless + Guard */
+#define LP_NPIPES 10  /* 9 = MihawkGen + Guard, 10 = the same with Guard "vectors first" */
+#define LP_NVAR 3
+static const struct lp_pipe *g_lp = &MG;
+
+static uint64_t lp_img_addr(int i) { return g_va + g_lp->off_images + g_lp->images[i].off; }
+static uint64_t g_gen2; static int g_dbl_tbl;   /* 4o buffer de tela (boot3 da Private); 1 = montando as tabelas da lista dupla */
+/* texturas do jogo achadas na memoria (-20 vetores de movimento, -21 profundidade): lidas como 32_UINT */
+#define NEXT 7   /* 0 vetores, 1 profundidade, 2..5 candidatas a cena sem HUD, 6 a outra candidata a profundidade */
+static uint64_t g_ext_addr[NEXT]; static uint32_t g_ext_w[NEXT], g_ext_h[NEXT], g_ext_sw[NEXT], g_ext_desc[NEXT][8], g_ext_fmt[NEXT], g_ext_n[NEXT];
+/* Only the screen save images follow the settled display format. LSFG's
+ * intermediate flow and neural images must retain their authored format. */
+static int lp_is_disp_img(int ref) {
+  for (uint32_t i = 0; i < g_lp->npasses; i++) {
+    const struct lp_pass *p = &g_lp->passes[i];
+    if (p->nbind == 2 && g_lp->kernels[p->k].npush == 6 &&
+        (p->ref[0] == ref || p->ref[1] == ref)) return 1;
+  }
+  return 0;
+}
+static void lp_image_desc(uint32_t *d, int ref, int k) {
+  if (ref == -1) tdesc(d, g_game[1 - k], 3840, 2160, 1, g_disp_fmt, 27);       /* quadro anterior */
+  else if (ref == -2) tdesc(d, g_game[k], 3840, 2160, 1, g_disp_fmt, 27);      /* quadro atual */
+  else if (ref == -3) tdesc(d, g_dbl_tbl ? g_gen2 : g_gen, 3840, 2160, 1, g_disp_fmt, 27);   /* 3o buffer (quadro gerado); 4o nas tabelas da lista dupla */
+  else if (ref <= -20 && ref > -20 - NEXT) {
+    int e = -20 - ref;
+    if (g_ext_addr[e]) { for (int j = 0; j < 8; j++) d[j] = g_ext_desc[e][j]; }   /* o descritor do proprio jogo (com a compressao) */
+    else { const struct lp_image *im = &g_lp->images[g_lp->null_img]; tdesc(d, lp_img_addr(g_lp->null_img), im->w, im->h, 1, 20, im->sw); }
+  }
+  else { const struct lp_image *im = &g_lp->images[ref]; uint32_t ly = im->fmt >> 16;   /* camadas nos bits altos do formato */
+         uint32_t fmt = im->fmt & 0xffffu;
+         if (g_hdr && fmt == 56 && lp_is_disp_img(ref)) fmt = g_disp_fmt;
+         tdesc(d, lp_img_addr(ref), im->w, im->h, ly ? ly : 1, fmt, im->sw); }
+}
+/* layout do RADV: U (uniform) 16 B, P (sampler) 16 B, B (storage buffer) 16 B, T (sampled image) 64 B, I (storage image) 32 B;
+ * imagens alinhadas a 32 B */
+/* ordem do RADV (radv_descriptor_set.c): duas passadas; na 1a entram as ligacoes com o alinhamento "first"
+ * (16 se a ULTIMA ligacao for imagem (32), senao 32), na 2a as outras; cada uma alinhada ao seu tamanho */
+static void lp_build_table(uint32_t *t, const struct lp_pass *p, int k) {
+  uint32_t at = 0;
+  if (g_lp->kernels[p->k].psbc) {
+    /* PSBC keeps bindings in declaration order; texture/sampler slots are 48 bytes. */
+    for (int i = 0; i < p->nbind; i++) {
+      char ty = p->type[i]; int ref = p->ref[i]; uint32_t *d = t + at / 4;
+      if (ty == 'U') {
+        uint64_t a = g_va + g_lp->off_const + (uint64_t)(-100 - ref) * 48;
+        d[0] = (uint32_t)a; d[1] = (uint32_t)(a >> 32) & 0xffff;
+        d[2] = 48; d[3] = 0x31016facu; at += 16;
+      } else if (ty == 'B') {
+        uint64_t a = ref >= 0 ? lp_img_addr(ref) : g_va + g_lp->off_ui;
+        uint32_t sz = ref >= 0 ? g_lp->images[ref].size : 4096 + FONT_LEN;
+        d[0] = (uint32_t)a; d[1] = (uint32_t)(a >> 32) & 0xffff;
+        d[2] = sz; d[3] = 0x31016facu; at += 16;
+      } else if (ty == 'P') {
+        uint32_t clamp = ref == 2 ? 2u : 6u; uint32_t *s = d + 8;
+        for (int j = 0; j < 8; j++) d[j] = 0;
+        s[0] = clamp | (clamp << 3) | (clamp << 6);
+        s[1] = 0x00fff000u; s[2] = 0x09500000u;
+        s[3] = ref == 1 ? (2u << 30) : 0u; at += 48;
+      } else if (ty == 'T') {
+        lp_image_desc(d, ref, k);
+        for (int j = 8; j < 12; j++) d[j] = 0;
+        at += 48;
+      } else { lp_image_desc(d, ref, k); at += 32; }
+    }
+    return;
+  }
+  #define LP_ALIGN(c) (((c) == 'T' || (c) == 'I' || (c) == 'S') ? 32u : 16u)
+  uint32_t first = p->nbind && LP_ALIGN(p->type[p->nbind - 1]) == 32u ? 16u : 32u;
+  for (int pass = 0; pass < 2; pass++)
+  for (int i = 0; i < p->nbind; i++) {
+    char ty = p->type[i]; int ref = p->ref[i];
+    if ((pass == 0) != (LP_ALIGN(ty) == first)) continue;
+    if (ty == 'T' || ty == 'I' || ty == 'S') at = (at + 31) & ~31u;
+    uint32_t *d = t + at / 4;
+    if (ty == 'U') {                                    /* constantes do LSFG (48 bytes cada) */
+      uint64_t a = g_va + g_lp->off_const + (uint64_t)(-100 - ref) * 48;
+      d[0] = (uint32_t)a; d[1] = (uint32_t)(a >> 32) & 0xffff; d[2] = 48; d[3] = 0x31016facu; at += 16;
+    } else if (ty == 'B') {                             /* buffer: do menu (texto + fonte) ou uma imagem nossa usada crua */
+      uint64_t a = ref >= 0 ? lp_img_addr(ref) : g_va + g_lp->off_ui; uint32_t sz = ref >= 0 ? g_lp->images[ref].size : 4096 + FONT_LEN;
+      d[0] = (uint32_t)a; d[1] = (uint32_t)(a >> 32) & 0xffff; d[2] = sz; d[3] = 0x31016facu; at += 16;
+    } else if (ty == 'P') {                             /* sampler linear: 0 borda preta, 1 borda branca, 2 borda (edge) */
+      uint32_t clamp = ref == 2 ? 2u : 6u;
+      d[0] = clamp | (clamp << 3) | (clamp << 6);
+      d[1] = 0x00fff000u; d[2] = 0x09500000u;
+      d[3] = ref == 1 ? (2u << 30) : 0u;                /* BORDER_COLOR_TYPE: 0 preto transparente, 2 branco */
+      at += 16;
+    } else if (ty == 'T') { lp_image_desc(d, ref, k); for (int j = 8; j < 16; j++) d[j] = 0; at += 64; }
+    else if (ty == 'S') {                               /* imagem + sampler juntos (MihawkGen): T# em +0, S# linear/clamp em +0x50 */
+      lp_image_desc(d, ref, k); for (int j = 8; j < 20; j++) d[j] = 0;
+      d[20] = 0x92u; d[21] = 0x00fff000u; d[22] = 0x09500000u; d[23] = 0; at += 0x60;
+    }
+    else { lp_image_desc(d, ref, k); at += 32; }
+  }
+}
+static uint32_t *lp_emit(uint32_t *at, const struct lp_pass *p, uint64_t table, uint64_t mk, uint32_t val, const uint32_t *push, int npush) {
+  const struct lp_kernel *kk = &g_lp->kernels[p->k];
+  uint64_t cva = g_va + kk->off;                         /* codigo no inicio da alocacao */
+  uint32_t v[16];
+  v[0] = kk->lx; v[1] = kk->ly; v[2] = kk->lz;           at = sh(at, 0xb81c, 3, v);
+  v[0] = (uint32_t)(cva >> 8); v[1] = (uint32_t)(cva >> 40); at = sh(at, 0xb830, 2, v);
+  v[0] = kk->rsrc1; v[1] = kk->rsrc2;                    at = sh(at, 0xb848, 2, v);
+  v[0] = 0; v[1] = 0; v[2] = (uint32_t)table;
+  if (kk->scratch) {                                     /* transbordo por buffer: base do scratch nos user SGPRs 0-1 */
+    uint64_t sb = g_va + g_lp->off_scratch;
+    v[0] = (uint32_t)sb; v[1] = ((uint32_t)(sb >> 32) & 0xffffu) | (1u << 31);   /* SWIZZLE_ENABLE */
+  }
+  int n = 3; for (int i = 0; i < npush; i++) v[n++] = push[i];
+  g_push_at = at + 2 + 3;
+  at = sh(at, 0xb900, n, v);
+  at[0] = 0xc0000000u | (3u << 16) | (0x15u << 8);
+  at[1] = p->gx; at[2] = p->gy; at[3] = 1; at[4] = 0x1u | 0x40u | 0x8000u; at += 5;
+  at[0] = 0xc0000000u | (0x46u << 8); at[1] = 0x407u; at += 2;
+  return barrier(at, mk, val);
+}
+/* lista de um quadro: k = buffer atual, h = variante de historico (frame % 3); solo = so contador+menu */
+/* relogio da GPU (64 bits) gravado quando o trabalho anterior termina: RELEASE_MEM com DATA_SEL = 3 */
+static uint32_t *gpu_ts(uint32_t *at, uint64_t a) {
+  at[0] = 0xc0000000u | (6u << 16) | (0x49u << 8); at[1] = (5u << 8) | 20u;
+  at[2] = 0x60000000u; at[3] = (uint32_t)a; at[4] = (uint32_t)(a >> 32); at[5] = 0; at[6] = 0; at[7] = 0;
+  return at + 8;
+}
+static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *ov, uint32_t *ovn, uint32_t *cap) {
+  uint64_t mk = g_va + g_lp->off_mark;
+  uint32_t *at = w, v[4], val = 0x1000;
+  at = barrier(at, mk, val++);
+  if (!solo) at = gpu_ts(at, mk + 0x200);              /* tempo: comeco da nossa lista (o jogo ja terminou o quadro) */
+  /* ACQUIRE_MEM: invalida os caches escalar (K$, onde ficam as tabelas de descritores), vetorial e GL1,
+   * para valer na hora uma tabela refeita pelo injetor (ex.: texturas do jogo achadas depois) */
+  at[0] = 0xc0065800u; at[1] = 0; at[2] = 0xffffffffu; at[3] = 0xffffffu; at[4] = 0; at[5] = 0; at[6] = 0xa; at[7] = (1u << 7) | (1u << 8) | (1u << 9); at += 8;
+  v[0] = 0; v[1] = 0; v[2] = 0;                         at = sh(at, 0xb810, 3, v);
+  v[0] = 0;                                             at = sh(at, 0xb854, 1, v);
+  v[0] = 0;                                             at = sh(at, 0xb8a0, 1, v);
+  v[0] = 0xffffffffu; v[1] = 0xffffffffu;               at = sh(at, 0xb858, 2, v);
+  v[0] = 0; v[1] = 0;                                   at = sh(at, 0xb864, 2, v);
+  v[0] = 0; v[1] = 0; v[2] = 0; v[3] = 0;               at = sh(at, 0xb890, 4, v);
+  uint64_t save = mk + 0x100;                          /* COMPUTE_TMPRING_SIZE do jogo (guardado e devolvido) */
+  if (g_lp->scr_wave && !solo) {
+    at[0] = 0xc0044000u; at[1] = 0u | (5u << 8) | (1u << 20); at[2] = 0xb860u >> 2; at[3] = 0;
+    at[4] = (uint32_t)save; at[5] = (uint32_t)(save >> 32); at += 6;            /* COPY_DATA registrador -> memoria */
+    v[0] = g_lp->scr_waves | ((g_lp->scr_wave >> 10) << 12); at = sh(at, 0xb860, 1, v);
+  }
+  *ovn = 0; cap[0] = cap[1] = 0; int ts_mid = 0;
+  for (uint32_t i = 0; i < g_lp->npasses; i++) {
+    const struct lp_pass *p = &g_lp->passes[i];
+    if (solo != (p->mode == 4)) continue;
+    if (p->mode == 8 && g_vg_stage >= 2) continue;
+    if (p->mode == 9 && g_vg_stage < 2) continue;
+    if (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + h) continue;
+    uint64_t table = g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + i) * (uint64_t)g_lp->table_sz;
+    static const uint32_t zero3[3] = {0, 0, 0};
+    int npush = (int)g_lp->kernels[p->k].npush;           /* overlay: 3 push (valores entram a cada quadro) */
+    if (!solo && !ts_mid && p->push[0] == 0xEEEE0001u) { at = gpu_ts(at, mk + 0x208); ts_mid = 1; }   /* tempo: comeco da parte com vetores */
+    if (p->cap == 2 && g_lp->xpush) { at = lp_emit(at, p, table, mk, val++, g_lp->xpush + 8 * i, npush); continue; }   /* MihawkGen: push fixos */
+    if (p->cap && !cap[0]) cap[0] = (uint32_t)(at - w);              /* comeco da secao de captura */
+    uint32_t pext[6] = {2560, 1440, 0, 0, 0, 0};
+    if (npush > 0 && npush <= 6) for (int j = 0; j < npush; j++) {    /* tamanho da textura do jogo, trocado na hora */
+      uint32_t v = p->push[j]; pext[j] = v == 0xEEEE0001u ? g_ext_w[0] : v == 0xEEEE0002u ? g_ext_h[0] : v;
+    }
+    if (npush == 2 && (p->push[0] & 0xffff0000u) == 0xEEEE0000u) { at = lp_emit(at, p, table, mk, val++, pext, npush); continue; }
+    pext[0] = p->push[0] ? p->push[0] : 2560; pext[1] = p->push[1] ? p->push[1] : 1440;   /* push fixo do passe */
+    if (npush == 2 && p->ref[0] <= -20 && p->ref[0] >= -21 && !(p->push[0] & 0x80000000u)) {   /* bit 31: push fixo (gravacao) */ int e = -20 - p->ref[0]; if (g_ext_w[e]) { pext[0] = g_ext_w[e]; pext[1] = g_ext_h[e]; } }
+    at = lp_emit(at, p, table, mk, val++, npush == 6 ? p->push : npush == 2 ? pext : zero3, npush);   /* boxcopy: 6 push fixos */
+    if (p->cap) cap[1] = (uint32_t)(at - w) - cap[0];
+    if (npush == 3 && *ovn < 3) ov[(*ovn)++] = (uint32_t)(g_push_at - w);
+  }
+  if (!solo) at = gpu_ts(at, mk + 0x210);              /* tempo: fim da nossa lista */
+  if (g_lp->scr_wave && !solo) {                       /* LOAD_SH_REG: devolve o valor do jogo */
+    at[0] = 0xc0035f00u; at[1] = (uint32_t)save; at[2] = (uint32_t)(save >> 32); at[3] = (0xb860u - 0xb000u) >> 2; at[4] = 1; at += 5;
+  }
+  return (uint32_t)(at - w);
+}
+
+/* ---- quadro extra (Private): lista dupla do MihawkGen ----
+ * Quando o jogo atrasa, a tela precisaria repetir um quadro. A lista dupla gera DOIS: a rede roda com t = 1/3 (saida
+ * no 3o buffer) e de novo com t = 2/3 (saida no 4o). A piramide (down/pool) e feita uma vez so. O Guard final (que
+ * supoe t = 1/2) e a captura ficam de fora; o resto (HUD/menu nos quadros reais, profundidade salva) segue igual.
+ * Tabelas: as normais (h = 0) e, para os passes que escrevem no quadro gerado, copias com o 4o buffer
+ * (em va + MH_OFF_DBL_TABLES + (k * npasses + i) * table_sz). */
+static int lp_binds(const struct lp_pass *p, int ref) { for (int j = 0; j < p->nbind; j++) if (p->ref[j] == ref) return 1; return 0; }
+static int lp_t_slot(const struct lp_pass *p, uint32_t i) {    /* posicao do t no push fixo (-1: o passe nao usa t) */
+  if (p->cap != 2 || !g_lp->xpush) return -1;
+  const uint32_t *x = g_lp->xpush + 8 * i; uint32_t np = g_lp->kernels[p->k].npush;
+  if (np == 6 && x[3] == 0x3f000000u) return 3;        /* prep de cada nivel: [w, h, primeiro, t, razao, raio] */
+  if (np == 7 && x[5] == 0x3f000000u) return 5;        /* final: [W, H, WW, WH, escala, t, 0] */
+  return -1;
+}
+static uint32_t *lp_emit_t(uint32_t *at, const struct lp_pass *p, uint32_t i, uint64_t table, uint64_t mk, uint32_t val, float t) {
+  uint32_t x[8]; for (int j = 0; j < 8; j++) x[j] = g_lp->xpush[8 * i + j];
+  int ts = lp_t_slot(p, i); if (ts >= 0) memcpy(&x[ts], &t, 4);
+  return lp_emit(at, p, table, mk, val, x, (int)g_lp->kernels[p->k].npush);
+}
+static uint32_t lp_build_dbl(uint32_t *w, int k, uint32_t *ov) {
+  uint64_t mk = g_va + g_lp->off_mark;
+  uint32_t *at = w, v[4], val = 0x1000;
+  if (!g_lp->xpush) return 0;
+  uint32_t first_t = g_lp->npasses, last_net = 0;      /* rede: do 1o passe com t ate o ultimo com push fixo */
+  for (uint32_t i = 0; i < g_lp->npasses; i++) { const struct lp_pass *p = &g_lp->passes[i];
+    if (p->mode == 4) continue;
+    if (lp_t_slot(p, i) >= 0 && i < first_t) first_t = i;
+    if (p->cap == 2) last_net = i; }
+  if (first_t >= g_lp->npasses || last_net < first_t) return 0;
+  at = barrier(at, mk, val++);
+  at = gpu_ts(at, mk + 0x200);
+  at[0] = 0xc0065800u; at[1] = 0; at[2] = 0xffffffffu; at[3] = 0xffffffu; at[4] = 0; at[5] = 0; at[6] = 0xa; at[7] = (1u << 7) | (1u << 8) | (1u << 9); at += 8;
+  v[0] = 0; v[1] = 0; v[2] = 0;                         at = sh(at, 0xb810, 3, v);
+  v[0] = 0;                                             at = sh(at, 0xb854, 1, v);
+  v[0] = 0;                                             at = sh(at, 0xb8a0, 1, v);
+  v[0] = 0xffffffffu; v[1] = 0xffffffffu;               at = sh(at, 0xb858, 2, v);
+  v[0] = 0; v[1] = 0;                                   at = sh(at, 0xb864, 2, v);
+  v[0] = 0; v[1] = 0; v[2] = 0; v[3] = 0;               at = sh(at, 0xb890, 4, v);
+  uint64_t save = mk + 0x100;
+  if (g_lp->scr_wave) {
+    at[0] = 0xc0044000u; at[1] = 0u | (5u << 8) | (1u << 20); at[2] = 0xb860u >> 2; at[3] = 0;
+    at[4] = (uint32_t)save; at[5] = (uint32_t)(save >> 32); at += 6;
+    v[0] = g_lp->scr_waves | ((g_lp->scr_wave >> 10) << 12); at = sh(at, 0xb860, 1, v);
+  }
+  uint32_t ovn = 0;
+  for (int j = 0; j < 4; j++) ov[j] = 0;
+  #define TBL(i)  (g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR) * g_lp->npasses + (i)) * (uint64_t)g_lp->table_sz)
+  #define TBL4(i) (g_va + MH_OFF_DBL_TABLES + ((uint64_t)k * g_lp->npasses + (i)) * (uint64_t)g_lp->table_sz)
+  for (uint32_t i = 0; i < g_lp->npasses; i++) {
+    const struct lp_pass *p = &g_lp->passes[i];
+    if (p->mode == 4) continue;                          /* so contador+menu (lista "so o jogo") */
+    if (p->mode == 8 && g_vg_stage >= 2) continue;
+    if (p->mode == 9 && g_vg_stage < 2) continue;
+    if (p->mode >= 5 && p->mode <= 7 && p->mode != 5) continue;
+    if (p->cap == 1) continue;                            /* captura (diagnostico) */
+    int npush = (int)g_lp->kernels[p->k].npush;
+    if (p->push[0] == 0xEEEE0001u && lp_binds(p, -3)) continue;   /* Guard final: supoe t = 1/2 */
+    if (p->cap == 2) {                                   /* rede e piramide */
+      if (i < first_t) { at = lp_emit(at, p, TBL(i), mk, val++, g_lp->xpush + 8 * i, npush); continue; }
+      at = lp_emit_t(at, p, i, TBL(i), mk, val++, 1.0f / 3.0f);
+      if (i == last_net)                                 /* a rede inteira de novo, t = 2/3, saida no 4o buffer */
+        for (uint32_t j = first_t; j <= last_net; j++) { const struct lp_pass *q = &g_lp->passes[j];
+          if (q->mode == 4 || q->cap != 2) continue;
+          at = lp_emit_t(at, q, j, lp_binds(q, -3) ? TBL4(j) : TBL(j), mk, val++, 2.0f / 3.0f); }
+      continue;
+    }
+    uint32_t pext[6] = {2560, 1440, 0, 0, 0, 0};
+    const uint32_t *pp = p->push;
+    if (npush == 2) {
+      for (int j = 0; j < 2; j++) { uint32_t x = p->push[j]; pext[j] = x == 0xEEEE0001u ? g_ext_w[0] : x == 0xEEEE0002u ? g_ext_h[0] : x; }
+      if ((p->push[0] & 0xffff0000u) != 0xEEEE0000u) {
+        pext[0] = p->push[0] ? p->push[0] : 2560; pext[1] = p->push[1] ? p->push[1] : 1440;
+        if (p->ref[0] <= -20 && p->ref[0] >= -21 && !(p->push[0] & 0x80000000u)) { int e = -20 - p->ref[0]; if (g_ext_w[e]) { pext[0] = g_ext_w[e]; pext[1] = g_ext_h[e]; } }
+      }
+      pp = pext;
+    } else if (npush != 6) { static const uint32_t z3[3] = {0, 0, 0}; pp = z3; }
+    for (int copy = 0; copy < (lp_binds(p, -3) ? 2 : 1); copy++) {   /* HUD/menu do quadro gerado: nos dois */
+      at = lp_emit(at, p, copy ? TBL4(i) : TBL(i), mk, val++, pp, npush);
+      if (npush == 3 && ovn < 4) ov[ovn++] = (uint32_t)(g_push_at - w);
+    }
+  }
+  #undef TBL
+  #undef TBL4
+  at = gpu_ts(at, mk + 0x210);
+  if (g_lp->scr_wave) { at[0] = 0xc0035f00u; at[1] = (uint32_t)save; at[2] = (uint32_t)(save >> 32); at[3] = (0xb860u - 0xb000u) >> 2; at[4] = 1; at += 5; }
+  return (uint32_t)(at - w);
+}
+/* monta e envia as tabelas com o 4o buffer e as 2 listas duplas; publica no estado (0 se nao ha 4o buffer) */
+static int upload(pid_t pid, uint64_t va, const void *src, uint64_t len, FILE *f, const char *what);
+static int lp_dbl_setup(pid_t pid, FILE *f, struct mh_state *s) {
+  s->dbl_words[0] = s->dbl_words[1] = 0; memset(s->dbl_ov, 0, sizeof s->dbl_ov);
+  if (!g_gen2 || !g_lp->xpush) return 0;
+  uint64_t tb = 2ULL * g_lp->npasses * g_lp->table_sz;
+  if (MH_OFF_DBL_TABLES + tb > g_lp->off_images || MH_OFF_DBL < g_lp->off_ui + 4096 + FONT_LEN) { fprintf(f, "quadro extra: sem espaco na alocacao\n"); return 0; }
+  uint8_t *tables = calloc(1, tb), *streams = calloc(1, 2 * MH_DBL_SLOT);
+  if (!tables || !streams) { free(tables); free(streams); return 0; }
+  g_dbl_tbl = 1;
+  for (int k = 0; k < 2; k++) for (uint32_t p = 0; p < g_lp->npasses; p++)
+    lp_build_table((uint32_t *)(tables + ((uint64_t)k * g_lp->npasses + p) * g_lp->table_sz), &g_lp->passes[p], k);
+  g_dbl_tbl = 0;
+  uint32_t wds[2];
+  for (int k = 0; k < 2; k++) wds[k] = lp_build_dbl((uint32_t *)(streams + k * MH_DBL_SLOT), k, s->dbl_ov[k]);
+  int ok = wds[0] && wds[1] && wds[0] * 4 <= MH_DBL_SLOT && wds[1] * 4 <= MH_DBL_SLOT &&
+           upload(pid, g_va + MH_OFF_DBL_TABLES, tables, tb, f, "tabelas4") == 0 &&
+           upload(pid, g_va + MH_OFF_DBL, streams, 2 * MH_DBL_SLOT, f, "duplas") == 0;
+  free(tables); free(streams);
+  fprintf(f, "quadro extra: listas duplas %u %u palavras ok=%d\n", wds[0], wds[1], ok);
+  if (!ok) return 0;
+  s->dbl_words[0] = wds[0]; s->dbl_words[1] = wds[1]; s->off_dbl = MH_OFF_DBL;
+  return 1;
+}
