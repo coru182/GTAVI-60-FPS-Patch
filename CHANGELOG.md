@@ -1,16 +1,37 @@
 # Changelog
 
-## 2.0.1 (2026-12-03): the payload did not start on firmware 11.60
+## 2.0.2 (2026-12-03): the game crashed when frame generation started
 
-- The launcher, boot3 and the injector needed `libSceNotification.sprx` (gk-lzp-lsfg's `sceNotificationSend`).
-  The SDK's start-up code loads every needed library before `main` and stops the payload, with only a kernel-log
-  line, when one cannot be loaded. None of the payloads known to run on the reporting console (PS5 KBM Bridge,
-  VI-Patch, the FPS unlocker) uses that library. All notifications now go through libkernel's
-  `sceKernelSendNotificationRequest`, as theirs do; `libSceNotification` is no longer linked.
-- The injector's `sceLncUtilGetAppIdOfRunningBigApp` (gk-lzp-lsfg, measured on 13.60) is now a weak import with
+Seen on a console on firmware 11.60 (moved layout): the VI-Patch tweaks worked, then GTA VI stopped with SIGSEGV,
+*page fault (user write data, page not present)*, fault address `0xffffffffffffff60`, RIP `0x936b8bd`, right when
+frame generation started.
+
+- Cause: the PS5 Payload SDK's `kernel_proc_copyin` / `kernel_proc_copyout`. When the debugger copy (mdbg) is
+  refused (as it evidently was here, for GTA VI's code) they copy through the game's page tables, and that path limits each piece
+  by the whole length instead of what is left of it (`sdk/crt/kernel_procio.c`: `if(plen > len) plen = len;`).
+  The injector's routine part 1 (2884 bytes from `0x936ab60`) crosses the page boundary at `0x936b000`, so 1184
+  bytes went right and 2884 more were written from `0x936b000`: the rest of the routine plus part 2's code, over
+  VI-Patch's *Unlock hidden settings* code at `0x936b880` and the third-buffer routine at `0x936b9a0`. When the game
+  next ran VI-Patch's code it ran those bytes; decoded from `0x936b880` they reach `incl -0xdc(%r13,%r10,4)` at
+  `0x936b8bd` with `r10 = 0xf`: with `r13 = 0` that is exactly `0xffffffffffffff60`.
+  gk-lzp-lsfg's own (classic) addresses cross the same boundary and would have overwritten its third-buffer routine.
+- Fix: every game-memory copy of the launcher, boot3 and the injector goes one 4 KB page at a time
+  (`source/shared/game_exit_guard.h`); within a page the SDK copy is exact.
+- `tests/test_proc_mem.c` reproduces the SDK copy and the overwrite of `0x936b880`, and checks page-by-page copies
+  both ways; the launcher test's stand-in now refuses any copy that crosses a page.
+
+## 2.0.1 (2026-12-03): hardening (not a fix)
+
+The report that led to it (no message, nothing happened) was caused by gk-lzp-lsfg's own ELF in the console's
+autoloader: the pack refuses to run next to another frame-generation launcher. These changes stay as precautions:
+
+- Notifications through libkernel's `sceKernelSendNotificationRequest`, as VI-Patch, the FPS unlocker and PS5 KBM
+  Bridge do, instead of libSceNotification's `sceNotificationSend`; `libSceNotification` is no longer linked (the
+  SDK's start-up code stops a payload whose needed library cannot be loaded).
+- The injector's `sceLncUtilGetAppIdOfRunningBigApp` (gk-lzp-lsfg, measured on 13.60) is a weak import with
   `sceSystemServiceGetAppIdOfRunningBigApp` (PS5 KBM Bridge, 11.60) as the fallback.
-- *"GTAVI-60-FPS-Patch 2.0.1: starting"* appears as soon as the payload runs, and every launcher log line is also
-  printed to the sender's connection.
+- *"…: starting"* appears as soon as the payload runs, and every launcher log line is also printed to the sender's
+  connection.
 - `tests/check_imports.py`: the payloads may only need the libraries those working payloads need.
 
 ## 2.0 (2026-12-03): new project

@@ -118,8 +118,12 @@ static uint8_t *mem(pid_t pid, intptr_t a, size_t n) {
     }
     return m + ((uint64_t)a - GBASE);
 }
-int kernel_proc_copyout(pid_t pid, intptr_t a, void *buf, size_t n) { uint8_t *p = mem(pid, a, n); if (!p) return -1; memcpy(buf, p, n); return 0; }
-int kernel_proc_copyin(pid_t pid, const void *buf, intptr_t a, size_t n) { uint8_t *p = mem(pid, a, n); if (!p) return -1; memcpy(p, buf, n); return 0; }
+/* the SDK's copies go wrong across a 4 KB page boundary (tests/test_proc_mem.c): every caller must split at pages */
+static void one_page(intptr_t a, size_t n) {
+    if ((a & 0xfff) + n > 0x1000) { fprintf(stderr, "kernel_proc_copy* across a page: %#lx + %zu\n", (long)a, n); abort(); }
+}
+int kernel_proc_copyout(pid_t pid, intptr_t a, void *buf, size_t n) { one_page(a, n); uint8_t *p = mem(pid, a, n); if (!p) return -1; memcpy(buf, p, n); return 0; }
+int kernel_proc_copyin(pid_t pid, const void *buf, intptr_t a, size_t n) { one_page(a, n); uint8_t *p = mem(pid, a, n); if (!p) return -1; memcpy(p, buf, n); return 0; }
 int32_t kernel_copyin(const void *u, intptr_t k, size_t n) { (void)u; (void)k; (void)n; return -1; }
 int32_t kernel_copyout(intptr_t k, void *u, size_t n) { (void)u; (void)k; (void)n; return -1; }
 uint64_t kernel_getlong(intptr_t a) { (void)a; return 0; }

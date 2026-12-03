@@ -5,8 +5,10 @@
 [VI-Patch 1.9.1](https://github.com/ZiZc3/VI-Patch), with VI-Patch's first person on
 **R3 + D-pad Down**.
 
-> **Not tested on a console yet.** It builds, and its logic is tested on a PC (see [Tests](#tests)).
-> gk-lzp-lsfg was tested by its author on firmware 13.60 only. Read [Status](#status) before you use it.
+> **Barely tested on a console.** 2.0 on firmware 11.60: the VI-Patch tweaks and first person on R3 + D-pad Down
+> worked, frame generation crashed the game as it started; 2.0.2 fixes the cause found (see
+> [CHANGELOG.md](CHANGELOG.md)) and has not been tried yet. gk-lzp-lsfg was tested by its author on firmware 13.60
+> only. Read [Status](#status) before you use it.
 
 Version 1.x of this repository (a bundle of PS5 KBM Bridge, VI-Patch, the FPS unlocker and Leonida) was removed;
 this is a new project with a new history.
@@ -32,7 +34,7 @@ that menu code, which needs the game's executable and testing on a console. VI-P
 |---|---|
 | Builds | Yes (PS5 Payload SDK, LLVM 18). |
 | PC tests | Pass: memory map check, config logic, first-person change against VI-Patch 1.9.1's real code, launcher on a simulated console. |
-| On a console | **Not tested.** |
+| On a console | 2.0, FW 11.60: VI-Patch tweaks and R3 + D-pad Down work; frame generation crashed the game when it started (an SDK memory-copy bug, worked around in 2.0.2, which is **not tried yet**). |
 | Frame generation, `layout=classic` | gk-lzp-lsfg v0.9's own addresses, tested by its author (base PS5, FW 13.60, LG C3). With them, VI-Patch's *Gyro aim* and *Unlock hidden settings* (and so the VI-PATCH tab) must stay off. |
 | Frame generation, `layout=moved` (default) | Its code and data moved next to VI-Patch's tweaks so all 13 can run together. **Untested.** Every spot is checked before use; if one is taken, frame generation does not start and the game is left alone. |
 | Firmware | gk-lzp-lsfg was only tested on 13.60. On other firmware (11.60 included) its 120 Hz switch, its Home-screen focus check and its game patches may behave differently. If something is not supported it logs it and frame generation stays off. |
@@ -112,7 +114,7 @@ while it runs.
 
 ## Logs
 
-*"GTAVI-60-FPS-Patch 2.0.1: starting"* appears as soon as the payload runs. If it never appears, the payload did not
+*"GTAVI-60-FPS-Patch 2.0.2: starting"* appears as soon as the payload runs. If it never appears, the payload did not
 start: check that it went to port 9021 and was sent whole (it is about 9 MB). The launcher's lines are also printed
 to the sender's connection (shown by `nc` and most PC senders).
 

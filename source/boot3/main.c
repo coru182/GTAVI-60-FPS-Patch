@@ -25,6 +25,9 @@
 #define kernel_proc_copyin game_exit_guard_copyin
 #define kernel_proc_copyout game_exit_guard_copyout
 #endif
+#ifndef GK_EXIT_GUARD   /* GTAVI-60-FPS-Patch: game memory must go page by page (shared/game_exit_guard.h) */
+#error build with -DGK_EXIT_GUARD
+#endif
 #include "../shared/fps_compat.h"
 #ifdef GK_DRS40
 #include "../shared/drs40.h"

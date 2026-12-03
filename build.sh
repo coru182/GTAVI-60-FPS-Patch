@@ -25,7 +25,7 @@ PY="${PYTHON:-python3}"
 for t in clang ld.lld llvm-objcopy llvm-nm "$PY"; do command -v "$t" >/dev/null || { echo "missing: $t (set LLVM_BIN / PYTHON)"; exit 1; }; done
 command -v prospero-lld >/dev/null || { echo "missing: prospero-lld (in the SDK's bin/)"; exit 1; }
 
-VERSION="2.0.1"
+VERSION="2.0.2"
 LPZ_VERSION="gk-lzp-lsfg-v0.9+gtavi-60fps-$VERSION"
 # gk-lzp-lsfg v0.9's release profile (build_v0.9.sh), plus: no weather fix and no motion blur patch of its own
 # (VI-Patch's Weather fix and No Motion Blur switch are used instead).

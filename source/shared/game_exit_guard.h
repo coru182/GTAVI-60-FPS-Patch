@@ -46,9 +46,32 @@ static int game_exit_guard_blocked(pid_t pid) {
   return 0;
 }
 
+/* GTAVI-60-FPS-Patch: never more than one 4 KB page per SDK call. When the SDK's debugger copy (mdbg) is refused
+ * (on firmware 11.60 it is, for GTA VI's code pages), kernel_proc_copyin / kernel_proc_copyout copy through the game's
+ * page tables, and that path limits each piece by the whole length instead of what is left of it: a copy that
+ * crosses a page boundary writes (or reads) up to a page past its end. In 2.0 the injector's routine (2884 bytes
+ * from 0x936ab60) ran over 0x936b000 that way, onto VI-Patch's code at 0x936b880 and the third-buffer routine, and
+ * the game crashed in VI-Patch's code. Within one page the SDK copy is exact. */
+#define GK_PROC_PAGE 0x1000u
 static inline int game_exit_guard_copyin(pid_t pid, const void *src, uintptr_t dst, size_t len) {
-  return game_exit_guard_blocked(pid) ? -1 : kernel_proc_copyin(pid, src, dst, len);
+  if (game_exit_guard_blocked(pid)) return -1;
+  const unsigned char *p = (const unsigned char *)src;
+  while (len) {
+    size_t n = GK_PROC_PAGE - (dst & (GK_PROC_PAGE - 1));
+    if (n > len) n = len;
+    if (kernel_proc_copyin(pid, p, dst, n)) return -1;
+    p += n; dst += n; len -= n;
+  }
+  return 0;
 }
 static inline int game_exit_guard_copyout(pid_t pid, uintptr_t src, void *dst, size_t len) {
-  return game_exit_guard_blocked(pid) ? -1 : kernel_proc_copyout(pid, src, dst, len);
+  if (game_exit_guard_blocked(pid)) return -1;
+  unsigned char *p = (unsigned char *)dst;
+  while (len) {
+    size_t n = GK_PROC_PAGE - (src & (GK_PROC_PAGE - 1));
+    if (n > len) n = len;
+    if (kernel_proc_copyout(pid, src, p, n)) return -1;
+    p += n; src += n; len -= n;
+  }
+  return 0;
 }

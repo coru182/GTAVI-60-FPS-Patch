@@ -14,6 +14,9 @@ echo 'int main(void){return 0;}' > "$T/s.c"; "$CC" "${SAN[@]}" "$T/s.c" -o "$T/s
 echo "== gk-lzp-lsfg's render-scale controller"
 "$CC" -std=c11 -Wall -O1 "$ROOT/tests/drs40_controller.c" -o "$T/drs" && "$T/drs" && echo "drs40_controller: ok"
 
+echo "== game memory copies, page by page (the SDK's copy runs past a page boundary)"
+"$CC" -std=gnu11 -Wall -Wextra -g "${SAN[@]}" -I "$ROOT/tests" -I "$ROOT/tests/host/include" "$ROOT/tests/test_proc_mem.c" -o "$T/pm" && "$T/pm"
+
 echo "== settings and vipatch.txt"
 "$CC" -std=c11 -Wall -Wextra -g "${SAN[@]}" "$ROOT/tests/test_cfg.c" "$ROOT/source/bundle/bundle_cfg.c" -o "$T/cfg" && "$T/cfg"
 
